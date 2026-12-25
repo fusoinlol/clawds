@@ -1,0 +1,9 @@
+build/
+*.exe
+*.dll
+*.pdb
+# in case somebody sets CLAWDS_DATA to a folder in here
+data/
+pet_*.*
+clawds.log
+settings.json

@@ -1,0 +1,24 @@
+# Two of them, two windows, a pancake and a seesaw. Draw it with:
+#   build\Clawds.exe scene scenes\hello.txt
+screen 0 0 1600 900
+work 0 0 1600 860
+size 4
+seed 7
+life new
+date 2026-06-02 15:00
+x0 700
+camera 0 200 1600 700
+fps 20
+end 60
+
+window notes 0 99 180 420 460 330 "Notes"
+window tea 0 99 980 360 420 300 "How to make tea" dark
+
+appear 0
+trip 1 combo jump
+visit 3 400
+cursor 0 1300 200
+move 9 1 420 480
+
+force 9 x.pancake
+force 34 x.seesaw

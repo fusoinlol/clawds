@@ -1,0 +1,76 @@
+# Builds Clawds.exe from the source on a Windows machine of GitHub, runs the tests, and keeps the program with its SHA-256.
+# For the branch main it also signs a note (an "attestation") that says: this file was built from this commit, here.
+# Every action is fixed to one commit, so that nobody can change it behind our back. No secrets are used.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Get the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        shell: powershell
+        run: ./build.ps1
+
+      - name: Read the source (no network, Windows only in src/system, nothing packed)
+        shell: powershell
+        run: ./tests/check-source.ps1
+
+      - name: Self-test
+        shell: powershell
+        run: |
+          $env:CLAWDS_DATA = "$env:RUNNER_TEMP\clawds"
+          $env:CLAWDS_HIDDEN = "1"
+          & .\build\Clawds.exe selftest 3 | Out-Host
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: SHA-256
+        shell: powershell
+        run: |
+          $h = (Get-FileHash build\Clawds.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD\build\Clawds.exe.sha256", "$h  Clawds.exe`n")
+          "SHA-256 of Clawds.exe: ``$h``" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Keep the program
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Clawds
+          path: |
+            build/Clawds.exe
+            build/Clawds.exe.sha256
+          if-no-files-found: error
+
+  # a job of its own, because only this one may sign. It runs nothing of the source
+  attest:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: Get the program
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Clawds
+
+      - name: Sign where it comes from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: Clawds.exe
